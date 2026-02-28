@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AttendanceOS — Employee Sign In/Out</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111318;
+    --surface2: #181b22;
+    --border: #252833;
+    --accent: #00e5a0;
+    --accent2: #0099ff;
+    --warn: #ff6b35;
+    --text: #e8eaf0;
+    --text2: #8892a4;
+    --text3: #4a5568;
+    --success: #00e5a0;
+    --danger: #ff4757;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+  .app { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100vh; }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(10,12,15,0.9); backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: var(--mono); font-size: 15px; font-weight: 600; color: var(--accent); letter-spacing: -0.5px; }
+  .logo span { color: var(--text2); font-weight: 400; }
+  .header-clock { font-family: var(--mono); font-size: 13px; color: var(--text2); }
+  .header-clock strong { color: var(--accent); font-size: 16px; }
+
+  .nav-tabs { display: flex; gap: 2px; padding: 16px 28px 0; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.5px;
+    text-transform: uppercase; padding: 10px 20px; background: none; border: none;
+    color: var(--text3); cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all 0.2s; margin-bottom: -1px;
+  }
+  .tab-btn:hover { color: var(--text2); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .content { padding: 28px; flex: 1; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .signin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1000px; }
+  @media(max-width: 700px) { .signin-grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; }
+  .card-title {
+    font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--text2); margin-bottom: 20px;
+  }
+  .card-title span { color: var(--accent); margin-right: 8px; }
+
+  label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; font-family: var(--mono); }
+  input, select, textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--sans); font-size: 14px;
+    padding: 10px 14px; border-radius: 6px; outline: none; transition: border-color 0.2s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  select option { background: var(--bg); }
+  .form-group { margin-bottom: 16px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .btn {
+    font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.5px;
+    text-transform: uppercase; padding: 12px 24px; border: none; border-radius: 6px;
+    cursor: pointer; transition: all 0.2s; width: 100%;
+  }
+  .btn-signin { background: var(--accent); color: #000; }
+  .btn-signin:hover { background: #00c985; box-shadow: 0 0 20px rgba(0,229,160,0.3); }
+  .btn-signout { background: var(--warn); color: #fff; }
+  .btn-signout:hover { background: #e55f2a; box-shadow: 0 0 20px rgba(255,107,53,0.3); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+  .btn-excel { background: rgba(16,124,65,0.2); color: #1db954; border: 1px solid rgba(16,124,65,0.3); }
+  .btn-excel:hover { background: rgba(16,124,65,0.35); box-shadow: 0 0 16px rgba(16,124,65,0.2); }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 4px 10px; border-radius: 4px; text-transform: uppercase;
+  }
+  .status-in { background: rgba(0,229,160,0.1); color: var(--accent); border: 1px solid rgba(0,229,160,0.2); }
+  .status-out { background: rgba(255,71,87,0.1); color: var(--danger); border: 1px solid rgba(255,71,87,0.2); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .dot-in { background: var(--accent); animation: pulse 2s infinite; }
+  .dot-out { background: var(--danger); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .board-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .board-title { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); }
+  .live-indicator { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--accent); }
+
+  .employee-table { width: 100%; border-collapse: collapse; }
+  .employee-table th {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--text3); text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border);
+  }
+  .employee-table td { padding: 12px; border-bottom: 1px solid rgba(37,40,51,0.5); font-size: 13px; }
+  .employee-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .emp-name { font-weight: 500; color: var(--text); }
+  .emp-dept { font-size: 11px; color: var(--text2); font-family: var(--mono); }
+  .emp-time { font-family: var(--mono); font-size: 12px; color: var(--text2); }
+  .emp-duration { font-family: var(--mono); font-size: 12px; color: var(--accent2); }
+  .emp-scanned { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--warn); }
+
+  /* SCAN CONTROLS IN LIVE BOARD */
+  .scan-ctrl { display: flex; align-items: center; gap: 6px; }
+  .scan-ctrl button {
+    font-family: var(--mono); font-size: 12px; font-weight: 700; width: 26px; height: 26px;
+    border: 1px solid var(--border); border-radius: 4px; cursor: pointer; background: var(--surface2);
+    color: var(--text); transition: all 0.15s; display: flex; align-items: center; justify-content: center;
+  }
+  .scan-ctrl button:hover { border-color: var(--warn); color: var(--warn); }
+  .scan-ctrl input[type=number] {
+    width: 60px; text-align: center; padding: 4px 6px; font-family: var(--mono);
+    font-size: 13px; font-weight: 600; color: var(--warn);
+  }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 24px; }
+  @media(max-width: 1000px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media(max-width: 600px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+  .stat-label { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; }
+  .stat-value { font-family: var(--mono); font-size: 30px; font-weight: 600; line-height: 1; }
+  .stat-value.green { color: var(--accent); }
+  .stat-value.blue { color: var(--accent2); }
+  .stat-value.orange { color: var(--warn); }
+  .stat-value.red { color: var(--danger); }
+  .stat-value.purple { color: #b57bee; }
+  .stat-sub { font-size: 11px; color: var(--text2); margin-top: 6px; }
+
+  .reports-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media(max-width: 700px) { .reports-grid { grid-template-columns: 1fr; } }
+  .report-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 24px; transition: border-color 0.2s;
+  }
+  .report-card:hover { border-color: var(--accent2); }
+  .report-icon { font-size: 28px; margin-bottom: 12px; }
+  .report-name { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .report-desc { font-size: 12px; color: var(--text2); line-height: 1.6; margin-bottom: 16px; }
+  .report-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .filter-chip { font-family: var(--mono); font-size: 10px; padding: 4px 10px; border-radius: 20px; background: var(--surface2); border: 1px solid var(--border); color: var(--text2); }
+
+  .report-btn-row { display: flex; gap: 8px; }
+
+  .emp-mgmt-header { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .search-box { flex: 1; min-width: 200px; }
+
+  .mgmt-table { width: 100%; border-collapse: collapse; }
+  .mgmt-table th {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--text3); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .mgmt-table td { padding: 12px; border-bottom: 1px solid rgba(37,40,51,0.5); font-size: 13px; vertical-align: middle; }
+  .mgmt-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .action-btn {
+    font-family: var(--mono); font-size: 10px; font-weight: 600; padding: 5px 10px;
+    border: none; border-radius: 4px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px;
+    margin-right: 6px; transition: all 0.2s;
+  }
+  .action-edit { background: rgba(0,153,255,0.1); color: var(--accent2); border: 1px solid rgba(0,153,255,0.2); }
+  .action-edit:hover { background: rgba(0,153,255,0.2); }
+  .action-del { background: rgba(255,71,87,0.1); color: var(--danger); border: 1px solid rgba(255,71,87,0.2); }
+  .action-del:hover { background: rgba(255,71,87,0.2); }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 28px; width: 100%; max-width: 480px; animation: fadeIn 0.2s ease;
+    max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:scale(0.97)} to{opacity:1;transform:scale(1)} }
+  .modal-title { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 20px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+
+  .toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 20px; font-family: var(--mono); font-size: 12px; color: var(--text);
+    z-index: 2000; display: none; animation: slideUp 0.3s ease; max-width: 320px;
+  }
+  .toast.show { display: block; }
+  .toast.success { border-left: 3px solid var(--accent); }
+  .toast.error { border-left: 3px solid var(--danger); }
+  @keyframes slideUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .note-text { font-size: 12px; color: var(--text2); font-style: italic; margin-top: 8px; }
+
+  .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 80px; padding: 8px 0; }
+  .bar { flex: 1; background: rgba(0,229,160,0.2); border-radius: 3px 3px 0 0; position: relative; min-width: 20px; transition: background 0.2s; }
+  .bar:hover { background: rgba(0,229,160,0.4); }
+  .bar-label { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 9px; color: var(--text3); white-space: nowrap; }
+
+  .location-tag {
+    font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 3px;
+    background: rgba(0,153,255,0.1); color: var(--accent2); border: 1px solid rgba(0,153,255,0.2);
+  }
+
+  /* SCAN LOG */
+  .scan-log-entry { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(37,40,51,0.5); }
+  .scan-log-entry:last-child { border-bottom: none; }
+  .scan-emp { font-weight: 500; font-size: 13px; }
+  .scan-meta { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">Attendance<span>OS</span></div>
+    <div class="header-clock">
+      <strong id="liveClock">--:--:--</strong> &nbsp;<span id="liveDate"></span>
+    </div>
+  </header>
+
+  <div class="nav-tabs">
+    <button class="tab-btn active" onclick="showTab('signin',this)">Sign In/Out</button>
+    <button class="tab-btn" onclick="showTab('scans',this)">Item Scans</button>
+    <button class="tab-btn" onclick="showTab('dashboard',this)">Dashboard</button>
+    <button class="tab-btn" onclick="showTab('reports',this)">Reports</button>
+    <button class="tab-btn" onclick="showTab('employees',this)">Employees</button>
+  </div>
+
+  <div class="content">
+
+    <!-- TAB: SIGN IN / OUT -->
+    <div id="tab-signin" class="tab-panel active">
+      <div class="signin-grid">
+        <!-- SIGN IN -->
+        <div class="card">
+          <div class="card-title"><span>→</span> Sign In</div>
+          <div class="form-group">
+            <label>Employee ID or Name</label>
+            <input type="text" id="siEmployeeId" placeholder="e.g. EMP001 or name..." list="empList">
+            <datalist id="empList"></datalist>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Department</label>
+              <select id="siDept">
+                <option value="">-- Select --</option>
+                <option>Engineering</option><option>Marketing</option><option>Sales</option>
+                <option>HR</option><option>Finance</option><option>Operations</option><option>Design</option><option>Warehouse</option><option>Logistics</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Location</label>
+              <select id="siLocation">
+                <option value="">-- Select --</option>
+                <option>Head Office</option><option>Warehouse A</option><option>Warehouse B</option>
+                <option>Branch North</option><option>Branch South</option><option>Remote</option><option>Site Visit</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Notes (optional)</label>
+            <input type="text" id="siNotes" placeholder="e.g. Working from lobby...">
+          </div>
+          <button class="btn btn-signin" onclick="doSignIn()">▶ Sign In</button>
+        </div>
+
+        <!-- SIGN OUT -->
+        <div class="card">
+          <div class="card-title"><span>◼</span> Sign Out</div>
+          <div class="form-group">
+            <label>Employee ID or Name</label>
+            <input type="text" id="soEmployeeId" placeholder="e.g. EMP001 or name..." list="empList2">
+            <datalist id="empList2"></datalist>
+          </div>
+          <div class="form-group">
+            <label>Notes (optional)</label>
+            <input type="text" id="soNotes" placeholder="e.g. Early departure...">
+          </div>
+          <div id="soStatus" style="margin-bottom:16px;min-height:24px;"></div>
+          <button class="btn btn-signout" onclick="doSignOut()">◼ Sign Out</button>
+        </div>
+
+        <!-- CURRENTLY IN -->
+        <div class="card" style="grid-column: 1/-1;">
+          <div class="board-header">
+            <div class="board-title">Currently Signed In</div>
+            <div class="live-indicator"><div class="dot dot-in"></div> LIVE</div>
+          </div>
+          <div class="table-wrap">
+            <table class="employee-table">
+              <thead><tr>
+                <th>Employee</th><th>Department</th><th>Location</th><th>Sign In</th><th>Duration</th><th>Items Scanned</th><th>Notes</th>
+              </tr></thead>
+              <tbody id="liveBoard"></tbody>
+            </table>
+          </div>
+          <p class="note-text" id="noOneIn" style="display:none;">No employees currently signed in.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: ITEM SCANS -->
+    <div id="tab-scans" class="tab-panel">
+      <div class="signin-grid" style="max-width:1000px;">
+        <!-- LOG SCAN -->
+        <div class="card">
+          <div class="card-title"><span>⊞</span> Log Item Scan</div>
+          <div class="form-group">
+            <label>Employee</label>
+            <input type="text" id="scanEmpId" placeholder="ID or name..." list="empList3">
+            <datalist id="empList3"></datalist>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Quantity</label>
+              <input type="number" id="scanQty" value="1" min="1">
+            </div>
+            <div class="form-group">
+              <label>Location</label>
+              <select id="scanLocation">
+                <option value="">-- Select --</option>
+                <option>Head Office</option><option>Warehouse A</option><option>Warehouse B</option>
+                <option>Branch North</option><option>Branch South</option><option>Remote</option><option>Site Visit</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Item / Barcode Reference (optional)</label>
+            <input type="text" id="scanRef" placeholder="e.g. SKU-9981 or batch note...">
+          </div>
+          <button class="btn btn-signin" onclick="logScan()">⊞ Log Scan</button>
+        </div>
+
+        <!-- SCAN SUMMARY -->
+        <div class="card">
+          <div class="card-title"><span>#</span> Today's Scan Summary</div>
+          <div id="scanSummary"><p class="note-text">No scans logged today.</p></div>
+        </div>
+
+        <!-- RECENT SCANS -->
+        <div class="card" style="grid-column:1/-1;">
+          <div class="card-title"><span>↓</span> Recent Scan Log</div>
+          <div class="table-wrap">
+            <table class="employee-table">
+              <thead><tr><th>Time</th><th>Employee</th><th>Location</th><th>Qty</th><th>Reference</th></tr></thead>
+              <tbody id="scanLogTable"></tbody>
+            </table>
+          </div>
+          <p class="note-text" id="noScans" style="display:none;">No scans recorded yet.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: DASHBOARD -->
+    <div id="tab-dashboard" class="tab-panel">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Currently In</div><div class="stat-value green" id="statIn">0</div><div class="stat-sub">employees</div></div>
+        <div class="stat-card"><div class="stat-label">Signed In Today</div><div class="stat-value blue" id="statToday">0</div><div class="stat-sub">unique</div></div>
+        <div class="stat-card"><div class="stat-label">Avg Hours Today</div><div class="stat-value orange" id="statAvgHrs">0.0h</div><div class="stat-sub">completed sessions</div></div>
+        <div class="stat-card"><div class="stat-label">Items Scanned Today</div><div class="stat-value purple" id="statScanned">0</div><div class="stat-sub">total units</div></div>
+        <div class="stat-card"><div class="stat-label">Employees</div><div class="stat-value" id="statTotal">0</div><div class="stat-sub">registered</div></div>
+      </div>
+
+      <div class="card" style="max-width:700px; margin-bottom: 20px;">
+        <div class="card-title"><span>#</span> Sign-Ins This Week</div>
+        <div class="bar-chart" id="weekChart"></div>
+        <div style="height:20px;"></div>
+      </div>
+
+      <div class="card" style="max-width:900px;">
+        <div class="card-title"><span>↓</span> Today's Activity Log</div>
+        <div class="table-wrap">
+          <table class="employee-table">
+            <thead><tr><th>Time</th><th>Employee</th><th>Dept</th><th>Location</th><th>Action</th><th>Notes</th></tr></thead>
+            <tbody id="activityLog"></tbody>
+          </table>
+        </div>
+        <p class="note-text" id="noActivity" style="display:none;">No activity logged today.</p>
+      </div>
+    </div>
+
+    <!-- TAB: REPORTS -->
+    <div id="tab-reports" class="tab-panel">
+      <div class="card" style="max-width:700px; margin-bottom:24px;">
+        <div class="card-title"><span>⚙</span> Report Filters</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="form-group"><label>From Date</label><input type="date" id="rptFrom"></div>
+          <div class="form-group"><label>To Date</label><input type="date" id="rptTo"></div>
+          <div class="form-group">
+            <label>Department</label>
+            <select id="rptDept">
+              <option value="">All Departments</option>
+              <option>Engineering</option><option>Marketing</option><option>Sales</option>
+              <option>HR</option><option>Finance</option><option>Operations</option><option>Design</option><option>Warehouse</option><option>Logistics</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Location</label>
+            <select id="rptLocation">
+              <option value="">All Locations</option>
+              <option>Head Office</option><option>Warehouse A</option><option>Warehouse B</option>
+              <option>Branch North</option><option>Branch South</option><option>Remote</option><option>Site Visit</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label>Employee</label>
+            <input type="text" id="rptEmployee" placeholder="All employees" list="empList4">
+            <datalist id="empList4"></datalist>
+          </div>
+        </div>
+      </div>
+
+      <div class="reports-grid">
+        <div class="report-card">
+          <div class="report-icon">📋</div>
+          <div class="report-name">Attendance Log</div>
+          <div class="report-desc">Full sign-in/out log with timestamps, durations, location, and notes.</div>
+          <div class="report-filters"><span class="filter-chip">Date Range</span><span class="filter-chip">Department</span><span class="filter-chip">Location</span><span class="filter-chip">Employee</span></div>
+          <div class="report-btn-row">
+            <button class="btn btn-secondary" style="flex:1" onclick="downloadReport('attendance','csv')">↓ CSV</button>
+            <button class="btn btn-excel" style="flex:1" onclick="downloadReport('attendance','xlsx')">⬛ Excel</button>
+          </div>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">⏱</div>
+          <div class="report-name">Hours Summary</div>
+          <div class="report-desc">Total and average hours per employee with location breakdown.</div>
+          <div class="report-filters"><span class="filter-chip">Date Range</span><span class="filter-chip">Department</span><span class="filter-chip">Location</span></div>
+          <div class="report-btn-row">
+            <button class="btn btn-secondary" style="flex:1" onclick="downloadReport('hours','csv')">↓ CSV</button>
+            <button class="btn btn-excel" style="flex:1" onclick="downloadReport('hours','xlsx')">⬛ Excel</button>
+          </div>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">⊞</div>
+          <div class="report-name">Items Scanned Report</div>
+          <div class="report-desc">Items scanned per employee per day/location. Includes totals and averages.</div>
+          <div class="report-filters"><span class="filter-chip">Date Range</span><span class="filter-chip">Department</span><span class="filter-chip">Location</span><span class="filter-chip">Employee</span></div>
+          <div class="report-btn-row">
+            <button class="btn btn-secondary" style="flex:1" onclick="downloadReport('scans','csv')">↓ CSV</button>
+            <button class="btn btn-excel" style="flex:1" onclick="downloadReport('scans','xlsx')">⬛ Excel</button>
+          </div>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">👥</div>
+          <div class="report-name">Headcount by Location</div>
+          <div class="report-desc">Daily headcount per location and department.</div>
+          <div class="report-filters"><span class="filter-chip">Date Range</span><span class="filter-chip">Location</span></div>
+          <div class="report-btn-row">
+            <button class="btn btn-secondary" style="flex:1" onclick="downloadReport('headcount','csv')">↓ CSV</button>
+            <button class="btn btn-excel" style="flex:1" onclick="downloadReport('headcount','xlsx')">⬛ Excel</button>
+          </div>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">⚠️</div>
+          <div class="report-name">Late / Early Exits</div>
+          <div class="report-desc">Flags arrivals after 9am or departures before 5pm, with location.</div>
+          <div class="report-filters"><span class="filter-chip">Date Range</span><span class="filter-chip">Employee</span></div>
+          <div class="report-btn-row">
+            <button class="btn btn-secondary" style="flex:1" onclick="downloadReport('exceptions','csv')">↓ CSV</button>
+            <button class="btn btn-excel" style="flex:1" onclick="downloadReport('exceptions','xlsx')">⬛ Excel</button>
+          </div>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">📊</div>
+          <div class="report-name">Full Performance Report</div>
+          <div class="report-desc">Combined: hours worked + items scanned + attendance days per employee.</div>
+          <div class="report-filters"><span class="filter-chip">Date Range</span><span class="filter-chip">Department</span><span class="filter-chip">Location</span></div>
+          <div class="report-btn-row">
+            <button class="btn btn-secondary" style="flex:1" onclick="downloadReport('performance','csv')">↓ CSV</button>
+            <button class="btn btn-excel" style="flex:1" onclick="downloadReport('performance','xlsx')">⬛ Excel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: EMPLOYEES -->
+    <div id="tab-employees" class="tab-panel">
+      <div class="emp-mgmt-header">
+        <div class="search-box">
+          <input type="text" id="employeeSearch" placeholder="Search employees..." oninput="renderEmpTable()">
+        </div>
+        <button class="btn btn-signin" style="width:auto;padding:10px 20px;" onclick="openAddModal()">+ Add Employee</button>
+      </div>
+      <div class="table-wrap">
+        <table class="mgmt-table">
+          <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Role</th><th>Default Location</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="empTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADD/EDIT EMPLOYEE -->
+<div class="modal-overlay" id="empModal">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">Add Employee</div>
+    <div class="form-row">
+      <div class="form-group"><label>Employee ID</label><input type="text" id="mEmpId" placeholder="EMP001"></div>
+      <div class="form-group"><label>Full Name</label><input type="text" id="mEmpName" placeholder="Jane Smith"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Department</label>
+        <select id="mEmpDept">
+          <option>Engineering</option><option>Marketing</option><option>Sales</option>
+          <option>HR</option><option>Finance</option><option>Operations</option><option>Design</option><option>Warehouse</option><option>Logistics</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Default Location</label>
+        <select id="mEmpLocation">
+          <option>Head Office</option><option>Warehouse A</option><option>Warehouse B</option>
+          <option>Branch North</option><option>Branch South</option><option>Remote</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>Role / Title</label><input type="text" id="mEmpRole" placeholder="Software Engineer"></div>
+    <div class="form-group"><label>Email</label><input type="email" id="mEmpEmail" placeholder="jane@company.com"></div>
+    <input type="hidden" id="mEmpEditIdx" value="-1">
+    <div class="modal-actions">
+      <button class="btn btn-signin" style="flex:1;" onclick="saveEmployee()">Save Employee</button>
+      <button class="btn btn-secondary" style="flex:1;" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- SheetJS for Excel export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<script>
+// ===================== STATE =====================
+let employees = JSON.parse(localStorage.getItem('att_employees') || '[]');
+let records = JSON.parse(localStorage.getItem('att_records') || '[]');
+let scanRecords = JSON.parse(localStorage.getItem('att_scans') || '[]');
+let activeSession = JSON.parse(localStorage.getItem('att_active') || '{}');
+
+if (employees.length === 0) {
+  employees = [
+    {id:'EMP001', name:'Alice Johnson', dept:'Engineering', role:'Senior Engineer', location:'Head Office', email:'alice@co.com'},
+    {id:'EMP002', name:'Bob Martinez', dept:'Marketing', role:'Campaign Manager', location:'Head Office', email:'bob@co.com'},
+    {id:'EMP003', name:'Carol Lee', dept:'HR', role:'HR Specialist', location:'Branch North', email:'carol@co.com'},
+    {id:'EMP004', name:'David Park', dept:'Warehouse', role:'Warehouse Lead', location:'Warehouse A', email:'david@co.com'},
+    {id:'EMP005', name:'Eva Singh', dept:'Logistics', role:'Logistics Coordinator', location:'Warehouse B', email:'eva@co.com'},
+  ];
+  saveState();
+}
+
+function saveState() {
+  localStorage.setItem('att_employees', JSON.stringify(employees));
+  localStorage.setItem('att_records', JSON.stringify(records));
+  localStorage.setItem('att_scans', JSON.stringify(scanRecords));
+  localStorage.setItem('att_active', JSON.stringify(activeSession));
+}
+
+// ===================== CLOCK =====================
+function updateClock() {
+  const now = new Date();
+  document.getElementById('liveClock').textContent = now.toLocaleTimeString();
+  document.getElementById('liveDate').textContent = now.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+}
+setInterval(updateClock, 1000); updateClock();
+setInterval(renderLiveBoard, 30000);
+
+// ===================== TABS =====================
+function showTab(t, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (t === 'dashboard') renderDashboard();
+  if (t === 'employees') renderEmpTable();
+  if (t === 'scans') renderScanTab();
+}
+
+// ===================== SIGN IN =====================
+function resolveEmployee(val) {
+  val = (val||'').trim().toLowerCase();
+  return employees.find(e => e.id.toLowerCase() === val || e.name.toLowerCase() === val || e.name.toLowerCase().startsWith(val));
+}
+
+function doSignIn() {
+  const val = document.getElementById('siEmployeeId').value;
+  const dept = document.getElementById('siDept').value;
+  const loc = document.getElementById('siLocation').value;
+  const notes = document.getElementById('siNotes').value.trim();
+  if (!val.trim()) { toast('Please enter an Employee ID or Name.', 'error'); return; }
+  const emp = resolveEmployee(val);
+  const empId = emp ? emp.id : val.trim().toUpperCase();
+  const empName = emp ? emp.name : val.trim();
+  const empDept = emp ? emp.dept : (dept || 'Unknown');
+  const empLoc = loc || (emp ? emp.location : '') || 'Head Office';
+  if (activeSession[empId]) { toast(`${empName} is already signed in!`, 'error'); return; }
+  const now = new Date();
+  activeSession[empId] = { signInTime: now.toISOString(), dept: empDept, name: empName, location: empLoc, notes };
+  records.push({ empId, name: empName, dept: empDept, location: empLoc, action: 'IN', time: now.toISOString(), notes });
+  saveState();
+  document.getElementById('siEmployeeId').value = '';
+  document.getElementById('siDept').value = '';
+  document.getElementById('siLocation').value = '';
+  document.getElementById('siNotes').value = '';
+  toast(`✓ ${empName} signed in at ${now.toLocaleTimeString()} · ${empLoc}`, 'success');
+  renderLiveBoard();
+}
+
+// ===================== SIGN OUT =====================
+function doSignOut() {
+  const val = document.getElementById('soEmployeeId').value;
+  const notes = document.getElementById('soNotes').value.trim();
+  if (!val.trim()) { toast('Please enter an Employee ID or Name.', 'error'); return; }
+  const emp = resolveEmployee(val);
+  const empId = emp ? emp.id : val.trim().toUpperCase();
+  const session = activeSession[empId];
+  if (!session) { toast(`No active sign-in found for "${val}".`, 'error'); return; }
+  const now = new Date();
+  const durMs = now - new Date(session.signInTime);
+  const durH = (durMs / 3600000).toFixed(2);
+  // Gather scans during this session
+  const sessionScans = scanRecords.filter(s => s.empId === empId && new Date(s.time) >= new Date(session.signInTime)).reduce((sum,s) => sum + s.qty, 0);
+  records.push({ empId, name: session.name, dept: session.dept, location: session.location, action: 'OUT', time: now.toISOString(), duration: durH, signInTime: session.signInTime, itemsScanned: sessionScans, notes });
+  delete activeSession[empId];
+  saveState();
+  document.getElementById('soEmployeeId').value = '';
+  document.getElementById('soNotes').value = '';
+  toast(`✓ ${session.name} signed out. ${durH}h | ${sessionScans} items scanned`, 'success');
+  renderLiveBoard();
+}
+
+// ===================== LIVE BOARD =====================
+function renderLiveBoard() {
+  const tbody = document.getElementById('liveBoard');
+  const keys = Object.keys(activeSession);
+  document.getElementById('noOneIn').style.display = keys.length ? 'none' : 'block';
+  tbody.innerHTML = keys.map(id => {
+    const s = activeSession[id];
+    const dur = ((Date.now() - new Date(s.signInTime)) / 3600000).toFixed(2);
+    const t = new Date(s.signInTime).toLocaleTimeString();
+    const scanned = scanRecords.filter(r => r.empId === id && new Date(r.time) >= new Date(s.signInTime)).reduce((sum,r) => sum + r.qty, 0);
+    return `<tr>
+      <td><div class="emp-name">${s.name}</div><div class="emp-dept">${id}</div></td>
+      <td><span class="status-badge status-in">${s.dept}</span></td>
+      <td><span class="location-tag">${s.location||'—'}</span></td>
+      <td class="emp-time">${t}</td>
+      <td class="emp-duration">${dur}h</td>
+      <td>
+        <div class="scan-ctrl">
+          <button onclick="adjustLiveScan('${id}',-1)">−</button>
+          <input type="number" id="livescan_${id}" value="${scanned}" min="0" onchange="setLiveScan('${id}',this.value)">
+          <button onclick="adjustLiveScan('${id}',1)">+</button>
+        </div>
+      </td>
+      <td style="font-size:12px;color:var(--text2)">${s.notes||'—'}</td>
+    </tr>`;
+  }).join('');
+}
+renderLiveBoard();
+
+function adjustLiveScan(empId, delta) {
+  const inp = document.getElementById('livescan_'+empId);
+  const cur = parseInt(inp.value)||0;
+  const newVal = Math.max(0, cur + delta);
+  if (delta > 0) {
+    logScanDirect(empId, delta, activeSession[empId]?.location||'');
+  } else if (delta < 0 && cur > 0) {
+    // Remove the latest scan entry for this employee
+    const idx = [...scanRecords].reverse().findIndex(s => s.empId === empId);
+    if (idx !== -1) {
+      const realIdx = scanRecords.length - 1 - idx;
+      const removed = scanRecords[realIdx].qty;
+      if (removed <= 1) scanRecords.splice(realIdx, 1);
+      else scanRecords[realIdx].qty--;
+    }
+    saveState();
+  }
+  renderLiveBoard();
+}
+function setLiveScan(empId, val) {
+  // Not used directly but kept for future
+}
+function logScanDirect(empId, qty, location) {
+  const emp = employees.find(e => e.id === empId) || {};
+  scanRecords.push({ empId, name: emp.name||empId, dept: emp.dept||'', location, qty: parseInt(qty)||1, ref: '', time: new Date().toISOString() });
+  saveState();
+}
+
+// ===================== SCAN TAB =====================
+function logScan() {
+  const val = document.getElementById('scanEmpId').value;
+  const qty = parseInt(document.getElementById('scanQty').value)||1;
+  const location = document.getElementById('scanLocation').value;
+  const ref = document.getElementById('scanRef').value.trim();
+  if (!val.trim()) { toast('Please enter an Employee ID or Name.', 'error'); return; }
+  const emp = resolveEmployee(val);
+  const empId = emp ? emp.id : val.trim().toUpperCase();
+  const empName = emp ? emp.name : val.trim();
+  const empDept = emp ? emp.dept : '';
+  const empLoc = location || (emp ? emp.location : '') || '';
+  scanRecords.push({ empId, name: empName, dept: empDept, location: empLoc, qty, ref, time: new Date().toISOString() });
+  saveState();
+  document.getElementById('scanEmpId').value = '';
+  document.getElementById('scanQty').value = 1;
+  document.getElementById('scanRef').value = '';
+  toast(`✓ ${qty} item(s) logged for ${empName}`, 'success');
+  renderScanTab();
+  renderLiveBoard();
+}
+
+function renderScanTab() {
+  const today = new Date().toDateString();
+  const todayScans = scanRecords.filter(r => new Date(r.time).toDateString() === today);
+  // Summary
+  const byEmp = {};
+  todayScans.forEach(s => {
+    if (!byEmp[s.empId]) byEmp[s.empId] = {name: s.name, total: 0, locations: new Set()};
+    byEmp[s.empId].total += s.qty;
+    if (s.location) byEmp[s.empId].locations.add(s.location);
+  });
+  const sumEl = document.getElementById('scanSummary');
+  if (Object.keys(byEmp).length === 0) {
+    sumEl.innerHTML = '<p class="note-text">No scans logged today.</p>';
+  } else {
+    sumEl.innerHTML = Object.entries(byEmp).map(([id,d]) => `
+      <div class="scan-log-entry">
+        <div><div class="scan-emp">${d.name}</div><div class="scan-meta">${[...d.locations].join(', ')||'—'}</div></div>
+        <div class="emp-scanned">${d.total} items</div>
+      </div>`).join('');
+  }
+  // Log table
+  const tbody = document.getElementById('scanLogTable');
+  const recent = [...scanRecords].reverse().slice(0,30);
+  document.getElementById('noScans').style.display = recent.length ? 'none' : 'block';
+  tbody.innerHTML = recent.map(r => `<tr>
+    <td class="emp-time">${new Date(r.time).toLocaleString()}</td>
+    <td><div class="emp-name">${r.name}</div><div class="emp-dept">${r.empId}</div></td>
+    <td><span class="location-tag">${r.location||'—'}</span></td>
+    <td class="emp-scanned">${r.qty}</td>
+    <td style="font-size:12px;color:var(--text2)">${r.ref||'—'}</td>
+  </tr>`).join('');
+}
+renderScanTab();
+
+// ===================== DATALISTS =====================
+function updateDataLists() {
+  const opts = employees.map(e => `<option value="${e.id}">${e.name} (${e.id})</option>`).join('');
+  ['empList','empList2','empList3','empList4'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts;
+  });
+}
+updateDataLists();
+
+// ===================== DASHBOARD =====================
+function renderDashboard() {
+  const today = new Date().toDateString();
+  const todayRecords = records.filter(r => new Date(r.time).toDateString() === today);
+  const uniqueToday = [...new Set(todayRecords.filter(r=>r.action==='IN').map(r=>r.empId))].length;
+  const outR = records.filter(r => r.action==='OUT' && new Date(r.time).toDateString()===today && r.duration);
+  const avgHrs = outR.length ? (outR.reduce((s,r)=>s+parseFloat(r.duration),0)/outR.length).toFixed(1) : '0.0';
+  const scannedToday = scanRecords.filter(r=>new Date(r.time).toDateString()===today).reduce((s,r)=>s+r.qty,0);
+  document.getElementById('statIn').textContent = Object.keys(activeSession).length;
+  document.getElementById('statToday').textContent = uniqueToday;
+  document.getElementById('statAvgHrs').textContent = avgHrs+'h';
+  document.getElementById('statScanned').textContent = scannedToday;
+  document.getElementById('statTotal').textContent = employees.length;
+
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const now = new Date(); const dow = now.getDay();
+  const counts = Array(7).fill(0).map((_,i) => {
+    const d = new Date(now); d.setDate(now.getDate()-(dow-i));
+    return { c: records.filter(r=>r.action==='IN' && new Date(r.time).toDateString()===d.toDateString()).length, label: days[i] };
+  });
+  const max = Math.max(1, ...counts.map(x=>x.c));
+  document.getElementById('weekChart').innerHTML = counts.map(({c,label}) =>
+    `<div class="bar" style="height:${Math.max(6,(c/max)*72)}px" title="${c} sign-ins"><span class="bar-label">${label}</span></div>`
+  ).join('');
+
+  const log = [...todayRecords].reverse().slice(0,20);
+  document.getElementById('noActivity').style.display = log.length ? 'none' : 'block';
+  document.getElementById('activityLog').innerHTML = log.map(r => `<tr>
+    <td class="emp-time">${new Date(r.time).toLocaleTimeString()}</td>
+    <td><div class="emp-name">${r.name}</div><div class="emp-dept">${r.empId}</div></td>
+    <td style="font-size:11px;color:var(--text2)">${r.dept}</td>
+    <td><span class="location-tag">${r.location||'—'}</span></td>
+    <td><span class="status-badge ${r.action==='IN'?'status-in':'status-out'}">${r.action}</span></td>
+    <td style="font-size:12px;color:var(--text2)">${r.notes||'—'}</td>
+  </tr>`).join('');
+}
+
+// ===================== EMPLOYEE MANAGEMENT =====================
+function renderEmpTable() {
+  const q = (document.getElementById('employeeSearch')?.value||'').toLowerCase();
+  const filtered = employees.filter(e => !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q) || (e.dept||'').toLowerCase().includes(q));
+  document.getElementById('empTableBody').innerHTML = filtered.map(e => {
+    const isIn = !!activeSession[e.id];
+    return `<tr>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--accent2)">${e.id}</td>
+      <td><div class="emp-name">${e.name}</div></td>
+      <td style="font-size:12px;color:var(--text2)">${e.dept}</td>
+      <td style="font-size:12px;color:var(--text2)">${e.role}</td>
+      <td><span class="location-tag">${e.location||'—'}</span></td>
+      <td style="font-size:12px;color:var(--text2)">${e.email}</td>
+      <td><span class="status-badge ${isIn?'status-in':'status-out'}">${isIn?'▶ IN':'◼ OUT'}</span></td>
+      <td>
+        <button class="action-btn action-edit" onclick="openEditModal(${employees.indexOf(e)})">Edit</button>
+        <button class="action-btn action-del" onclick="deleteEmployee(${employees.indexOf(e)})">Delete</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function openAddModal() {
+  document.getElementById('modalTitle').textContent = 'Add Employee';
+  ['mEmpId','mEmpName','mEmpRole','mEmpEmail'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('mEmpEditIdx').value = '-1';
+  document.getElementById('empModal').classList.add('open');
+}
+function openEditModal(idx) {
+  const e = employees[idx];
+  document.getElementById('modalTitle').textContent = 'Edit Employee';
+  document.getElementById('mEmpId').value = e.id;
+  document.getElementById('mEmpName').value = e.name;
+  document.getElementById('mEmpDept').value = e.dept;
+  document.getElementById('mEmpLocation').value = e.location||'Head Office';
+  document.getElementById('mEmpRole').value = e.role;
+  document.getElementById('mEmpEmail').value = e.email;
+  document.getElementById('mEmpEditIdx').value = idx;
+  document.getElementById('empModal').classList.add('open');
+}
+function closeModal() { document.getElementById('empModal').classList.remove('open'); }
+function saveEmployee() {
+  const idx = parseInt(document.getElementById('mEmpEditIdx').value);
+  const emp = {
+    id: document.getElementById('mEmpId').value.trim(),
+    name: document.getElementById('mEmpName').value.trim(),
+    dept: document.getElementById('mEmpDept').value,
+    location: document.getElementById('mEmpLocation').value,
+    role: document.getElementById('mEmpRole').value.trim(),
+    email: document.getElementById('mEmpEmail').value.trim(),
+  };
+  if (!emp.id || !emp.name) { toast('ID and Name are required.', 'error'); return; }
+  if (idx === -1) employees.push(emp);
+  else employees[idx] = emp;
+  saveState(); closeModal(); renderEmpTable(); updateDataLists();
+  toast(`Employee ${emp.name} saved.`, 'success');
+}
+function deleteEmployee(idx) {
+  if (!confirm(`Delete ${employees[idx].name}?`)) return;
+  employees.splice(idx, 1); saveState(); renderEmpTable(); updateDataLists();
+  toast('Employee deleted.', 'success');
+}
+
+// ===================== REPORTS =====================
+function initReportDates() {
+  const today = new Date().toISOString().split('T')[0];
+  const week = new Date(); week.setDate(week.getDate()-7);
+  document.getElementById('rptFrom').value = week.toISOString().split('T')[0];
+  document.getElementById('rptTo').value = today;
+}
+initReportDates();
+
+function getFilters() {
+  const from = new Date(document.getElementById('rptFrom').value || '2000-01-01');
+  const to = new Date(document.getElementById('rptTo').value || '2099-01-01'); to.setHours(23,59,59);
+  const dept = document.getElementById('rptDept').value;
+  const location = document.getElementById('rptLocation').value;
+  const empFilter = document.getElementById('rptEmployee').value.toLowerCase().trim();
+  return { from, to, dept, location, empFilter };
+}
+
+function filterRecords(recs) {
+  const {from,to,dept,location,empFilter} = getFilters();
+  return recs.filter(r => {
+    const t = new Date(r.time);
+    if (t < from || t > to) return false;
+    if (dept && r.dept !== dept) return false;
+    if (location && r.location !== location) return false;
+    if (empFilter && !r.name.toLowerCase().includes(empFilter) && !r.empId.toLowerCase().includes(empFilter)) return false;
+    return true;
+  });
+}
+
+function buildReportData(type) {
+  const fr = filterRecords(records);
+  const fs = filterRecords(scanRecords);
+
+  if (type === 'attendance') {
+    const headers = ['Employee ID','Name','Department','Location','Action','Date','Time','Duration (hrs)','Items Scanned (session)','Notes'];
+    const rows = fr.map(r => [
+      r.empId, r.name, r.dept, r.location||'', r.action,
+      new Date(r.time).toLocaleDateString(), new Date(r.time).toLocaleTimeString(),
+      r.duration||'', r.itemsScanned||'', r.notes||''
+    ]);
+    return { headers, rows, title: 'Attendance Log' };
+  }
+  if (type === 'hours') {
+    const map = {};
+    fr.filter(r=>r.action==='OUT'&&r.duration).forEach(r => {
+      const key = r.empId;
+      if (!map[key]) map[key] = {name:r.name,dept:r.dept,locs:new Set(),sessions:0,total:0,items:0};
+      map[key].sessions++; map[key].total+=parseFloat(r.duration);
+      map[key].items += (r.itemsScanned||0);
+      if (r.location) map[key].locs.add(r.location);
+    });
+    const headers = ['Employee ID','Name','Department','Locations','Sessions','Total Hours','Avg Hrs/Session','Total Items Scanned'];
+    const rows = Object.entries(map).map(([id,d]) => [
+      id, d.name, d.dept, [...d.locs].join('; '),
+      d.sessions, +d.total.toFixed(2), +(d.total/d.sessions).toFixed(2), d.items
+    ]);
+    return { headers, rows, title: 'Hours Summary' };
+  }
+  if (type === 'scans') {
+    const headers = ['Date','Employee ID','Name','Department','Location','Qty Scanned','Item Reference','Time'];
+    const rows = fs.map(r => [
+      new Date(r.time).toLocaleDateString(), r.empId, r.name, r.dept, r.location||'', r.qty, r.ref||'', new Date(r.time).toLocaleTimeString()
+    ]);
+    // Add totals by employee
+    const totals = {};
+    fs.forEach(r => { totals[r.empId] = (totals[r.empId]||0)+r.qty; });
+    const summaryRows = [['','','--- TOTALS BY EMPLOYEE ---','','','','','']];
+    Object.entries(totals).forEach(([id,tot]) => {
+      const emp = employees.find(e=>e.id===id)||{name:id,dept:'',location:''};
+      summaryRows.push([id, emp.name, emp.dept, '', '', tot, 'TOTAL', '']);
+    });
+    return { headers, rows: [...rows, ...summaryRows], title: 'Items Scanned Report' };
+  }
+  if (type === 'headcount') {
+    const byDay = {};
+    fr.filter(r=>r.action==='IN').forEach(r => {
+      const day = new Date(r.time).toLocaleDateString();
+      const loc = r.location||'Unknown';
+      const dept = r.dept||'Unknown';
+      const key = `${day}||${loc}||${dept}`;
+      byDay[key] = (byDay[key]||0)+1;
+    });
+    const headers = ['Date','Location','Department','Headcount'];
+    const rows = Object.entries(byDay).map(([key,c]) => {
+      const [day,loc,dept] = key.split('||');
+      return [day, loc, dept, c];
+    });
+    return { headers, rows, title: 'Headcount by Location' };
+  }
+  if (type === 'exceptions') {
+    const headers = ['Date','Employee ID','Name','Department','Location','Sign In','Sign Out','Issue'];
+    const rows = [];
+    fr.filter(r=>r.action==='IN').forEach(r => {
+      const h = new Date(r.time).getHours();
+      const issues = [];
+      if (h >= 9) issues.push('Late Arrival');
+      const outRec = records.find(o => o.empId===r.empId && o.action==='OUT' && o.signInTime===r.time);
+      if (outRec) {
+        const outH = new Date(outRec.time).getHours();
+        if (outH < 17) issues.push('Early Exit');
+      }
+      if (issues.length) rows.push([
+        new Date(r.time).toLocaleDateString(), r.empId, r.name, r.dept, r.location||'',
+        new Date(r.time).toLocaleTimeString(),
+        outRec ? new Date(outRec.time).toLocaleTimeString() : 'Still In',
+        issues.join(', ')
+      ]);
+    });
+    return { headers, rows, title: 'Late Arrivals & Early Exits' };
+  }
+  if (type === 'performance') {
+    const map = {};
+    fr.filter(r=>r.action==='OUT'&&r.duration).forEach(r => {
+      if (!map[r.empId]) map[r.empId]={name:r.name,dept:r.dept,locs:new Set(),days:new Set(),sessions:0,hours:0,items:0};
+      map[r.empId].sessions++;
+      map[r.empId].hours+=parseFloat(r.duration);
+      map[r.empId].items+=(r.itemsScanned||0);
+      map[r.empId].days.add(new Date(r.time).toLocaleDateString());
+      if (r.location) map[r.empId].locs.add(r.location);
+    });
+    // Add scan records for employees not in attendance records
+    fs.forEach(r => {
+      if (!map[r.empId]) map[r.empId]={name:r.name,dept:r.dept,locs:new Set(),days:new Set(),sessions:0,hours:0,items:0};
+      map[r.empId].items+=r.qty;
+    });
+    const headers = ['Employee ID','Name','Department','Locations','Days Present','Sessions','Total Hours','Avg Hrs/Day','Total Items Scanned','Items/Day Avg'];
+    const rows = Object.entries(map).map(([id,d]) => {
+      const daysCount = d.days.size||1;
+      return [
+        id, d.name, d.dept, [...d.locs].join('; '),
+        d.days.size, d.sessions, +d.hours.toFixed(2), +(d.hours/daysCount).toFixed(2),
+        d.items, +(d.items/daysCount).toFixed(1)
+      ];
+    });
+    return { headers, rows, title: 'Full Performance Report' };
+  }
+}
+
+function downloadReport(type, format) {
+  const data = buildReportData(type);
+  if (!data) return;
+  if (!data.rows.length) { toast('No data for selected filters.', 'error'); return; }
+
+  if (format === 'csv') {
+    let csv = data.headers.join(',') + '\n';
+    data.rows.forEach(row => { csv += row.map(v => `"${(v+'').replace(/"/g,'""')}"`).join(',') + '\n'; });
+    const blob = new Blob([csv], {type:'text/csv'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `${type}_report.csv`; a.click();
+    toast(`✓ ${type}_report.csv downloaded`, 'success');
+  } else {
+    // Excel via SheetJS
+    const wb = XLSX.utils.book_new();
+
+    // Style header row data
+    const wsData = [data.headers, ...data.rows];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+    // Column widths
+    const colWidths = data.headers.map((h,i) => {
+      const maxLen = Math.max(h.length, ...data.rows.map(r => (r[i]+'').length));
+      return { wch: Math.min(40, Math.max(12, maxLen + 2)) };
+    });
+    ws['!cols'] = colWidths;
+
+    // Freeze top row
+    ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+
+    XLSX.utils.book_append_sheet(wb, ws, data.title.substring(0,31));
+
+    // Add a summary sheet for performance/scans
+    if (type === 'performance' || type === 'scans' || type === 'hours') {
+      const {from, to} = getFilters();
+      const infoData = [
+        ['Report Title', data.title],
+        ['Generated On', new Date().toLocaleString()],
+        ['Date Range', `${from.toLocaleDateString()} — ${to.toLocaleDateString()}`],
+        ['Total Records', data.rows.length],
+        ['Generated By', 'AttendanceOS'],
+      ];
+      const wsInfo = XLSX.utils.aoa_to_sheet(infoData);
+      wsInfo['!cols'] = [{wch:20},{wch:40}];
+      XLSX.utils.book_append_sheet(wb, wsInfo, 'Report Info');
+    }
+
+    XLSX.writeFile(wb, `${type}_report.xlsx`);
+    toast(`✓ ${type}_report.xlsx downloaded`, 'success');
+  }
+}
+
+// ===================== TOAST =====================
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = `toast show ${type}`;
+  setTimeout(() => el.className = 'toast', 3500);
+}
+</script>
+</body>
+</html>
